@@ -117,7 +117,7 @@ struct SignUpStep1View: View {
             }
             .offset(x: 31 * scale, y: 193 * verticalScale)
 
-            VStack(alignment: .leading, spacing: 20 * scale) {
+            VStack(alignment: .leading, spacing: 20 * verticalScale) {
                 SchoolEmailField(
                     text: schoolEmailBinding,
                     label: "학교 이메일",

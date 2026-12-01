@@ -188,6 +188,7 @@ public struct RankingView: View {
                         scale: scale,
                         action: { selectedPlayer = player }
                     )
+                    .padding(.horizontal, 16 * scale)
                     Divider().padding(.horizontal, 21 * scale)
                 }
             }
