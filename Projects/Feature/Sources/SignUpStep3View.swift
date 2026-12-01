@@ -14,18 +14,19 @@ struct SignUpStep3View: View {
     var body: some View {
         GeometryReader { geo in
             let scale = geo.size.width / FigmaDesign.size.width
+            let verticalScale = FigmaDesign.verticalScale(for: geo.size)
 
             ZStack(alignment: .topLeading) {
                 FeatureAsset.Color.background.swiftUIColor
 
                 SignUpProgressBar(currentStep: 3, scale: scale)
                     .frame(width: 333 * scale, alignment: .leading)
-                    .offset(x: 30 * scale, y: 131 * scale)
+                    .offset(x: 30 * scale, y: 131 * verticalScale)
 
                 if isLinkFormPresented {
-                    linkForm(scale: scale)
+                    linkForm(scale: scale, verticalScale: verticalScale)
                 } else {
-                    marathonChoice(scale: scale, screenWidth: geo.size.width)
+                    marathonChoice(scale: scale, verticalScale: verticalScale, screenWidth: geo.size.width)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
@@ -52,7 +53,7 @@ struct SignUpStep3View: View {
         }
     }
 
-    private func marathonChoice(scale: CGFloat, screenWidth: CGFloat) -> some View {
+    private func marathonChoice(scale: CGFloat, verticalScale: CGFloat, screenWidth: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: 24 * scale) {
                 VStack(alignment: .leading, spacing: 8 * scale) {
@@ -87,7 +88,7 @@ struct SignUpStep3View: View {
             }
             .animation(.easeOut(duration: 0.62), value: showsNoticeBanner)
             .frame(width: 342 * scale, alignment: .leading)
-            .offset(x: 25 * scale, y: 191 * scale)
+            .offset(x: 25 * scale, y: 191 * verticalScale)
 
             VStack(spacing: 16 * scale) {
                 PrimaryButton(
@@ -113,11 +114,11 @@ struct SignUpStep3View: View {
                 .buttonStyle(.plain)
             }
             .frame(width: screenWidth, alignment: .center)
-            .offset(y: 734 * scale)
+            .offset(y: 734 * verticalScale)
         }
     }
 
-    private func linkForm(scale: CGFloat) -> some View {
+    private func linkForm(scale: CGFloat, verticalScale: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: 8 * scale) {
                 Text("계정연동")
@@ -130,7 +131,7 @@ struct SignUpStep3View: View {
                     .lineSpacing(2 * scale)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .offset(x: 25 * scale, y: 191 * scale)
+            .offset(x: 25 * scale, y: 191 * verticalScale)
 
             VStack(alignment: .leading, spacing: 10 * scale) {
                 Text("read365 로그인 화면에서 직접 로그인하면\n로그인 정보가 안전하게 연동됩니다.")
@@ -149,7 +150,7 @@ struct SignUpStep3View: View {
                     InlineErrorText(message: linkError, scale: scale)
                 }
             }
-            .offset(x: 25 * scale, y: 296 * scale)
+            .offset(x: 25 * scale, y: 296 * verticalScale)
 
             VStack(spacing: 16 * scale) {
                 PrimaryButton(
@@ -171,7 +172,7 @@ struct SignUpStep3View: View {
                 .buttonStyle(.plain)
             }
             .frame(width: FigmaDesign.size.width * scale, alignment: .center)
-            .offset(y: 734 * scale)
+            .offset(y: 734 * verticalScale)
         }
     }
 

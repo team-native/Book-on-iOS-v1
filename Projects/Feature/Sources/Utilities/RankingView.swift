@@ -67,7 +67,12 @@ public struct RankingView: View {
                     .frame(width: geo.size.width, height: geo.size.height)
                 } else if viewModel.data != nil {
                     podium(scale: scale).offset(x: 28 * scale, y: 107 * scale)
-                    rankingList(scale: scale).offset(x: 25 * scale, y: 347 * scale)
+                    // 목록 높이를 남은 세로 공간에 맞춰 작은 화면에서도 탭바 위에서 끝나게 합니다.
+                    rankingList(
+                        scale: scale,
+                        height: max(120 * scale, geo.size.height - (347 + 16) * scale)
+                    )
+                    .offset(x: 25 * scale, y: 347 * scale)
                 }
             }
         }
@@ -170,7 +175,7 @@ public struct RankingView: View {
         }
     }
 
-    private func rankingList(scale: CGFloat) -> some View {
+    private func rankingList(scale: CGFloat, height: CGFloat) -> some View {
         ScrollView {
             LazyVStack(spacing: 0) {
                 ForEach((viewModel.data?.items ?? []).filter { $0.rank > 3 }) { player in
@@ -187,7 +192,7 @@ public struct RankingView: View {
                 }
             }
         }
-        .frame(width: 342 * scale, height: 290 * scale)
+        .frame(width: 342 * scale, height: height)
         .background(Color.white).clipShape(RoundedRectangle(cornerRadius: 16 * scale))
         .shadow(color: .black.opacity(0.15), radius: 8 * scale, x: scale, y: scale)
     }

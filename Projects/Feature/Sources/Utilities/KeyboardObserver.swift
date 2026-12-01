@@ -53,6 +53,7 @@ enum KeyboardButtonLayout {
         scale: CGFloat,
         keyboardHeight: CGFloat,
         hiddenY: CGFloat? = nil,
+        verticalScale: CGFloat? = nil,
         subtractKeyboardHeightWhenVisible: Bool = false
     ) -> CGFloat {
         let visibleKeyboardHeight = keyboardHeight > (120 * scale) ? keyboardHeight : 0
@@ -66,7 +67,7 @@ enum KeyboardButtonLayout {
         }
 
         if let hiddenY {
-            return hiddenY * scale
+            return hiddenY * (verticalScale ?? scale)
         }
 
         return containerHeight - buttonHeight - (26 * scale)

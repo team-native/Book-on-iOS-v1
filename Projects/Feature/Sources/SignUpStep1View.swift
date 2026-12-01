@@ -60,6 +60,7 @@ struct SignUpStep1View: View {
     var body: some View {
         GeometryReader { geo in
             let scale = geo.size.width / FigmaDesign.size.width
+            let verticalScale = FigmaDesign.verticalScale(for: geo.size)
 
             ZStack(alignment: .topLeading) {
                 FeatureAsset.Color.background.swiftUIColor
@@ -68,17 +69,17 @@ struct SignUpStep1View: View {
 
                 SignUpProgressBar(currentStep: 1, scale: scale)
                     .frame(width: 333 * scale, alignment: .leading)
-                    .offset(x: 30 * scale, y: 131 * scale)
+                    .offset(x: 30 * scale, y: 131 * verticalScale)
 
                 if isVerificationPresented {
-                    verificationContent(scale: scale)
+                    verificationContent(scale: scale, verticalScale: verticalScale)
                 } else {
-                    schoolInfoContent(scale: scale)
+                    schoolInfoContent(scale: scale, verticalScale: verticalScale)
                 }
 
                 KeyboardAvoidingBottomButton(
                     screenHeight: geo.size.height,
-                    contentBottomY: (726 + 52) * scale,
+                    contentBottomY: 726 * verticalScale + 52 * scale,
                     keyboard: keyboard
                 ) {
                     PrimaryButton(
@@ -86,11 +87,11 @@ struct SignUpStep1View: View {
                         scale: scale,
                         action: isVerificationPresented ? validateVerificationAndProceed : validateSchoolInfoAndProceed
                     )
-                        .offset(x: 47 * scale, y: 726 * scale)
+                        .offset(x: 47 * scale, y: 726 * verticalScale)
                 }
 
                 if isVerificationPresented {
-                    resendCodeView(scale: scale)
+                    resendCodeView(scale: scale, verticalScale: verticalScale)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
@@ -103,7 +104,7 @@ struct SignUpStep1View: View {
         }
     }
 
-    private func schoolInfoContent(scale: CGFloat) -> some View {
+    private func schoolInfoContent(scale: CGFloat, verticalScale: CGFloat) -> some View {
         Group {
             VStack(alignment: .leading, spacing: 8 * scale) {
                 Text("학교 정보")
@@ -114,7 +115,7 @@ struct SignUpStep1View: View {
                     .font(FeatureFontFamily.Pretendard.semiBold.swiftUIFont(size: 14 * scale))
                     .foregroundColor(FeatureAsset.Color.textDescription.swiftUIColor)
             }
-            .offset(x: 31 * scale, y: 193 * scale)
+            .offset(x: 31 * scale, y: 193 * verticalScale)
 
             VStack(alignment: .leading, spacing: 20 * scale) {
                 SchoolEmailField(
@@ -159,11 +160,11 @@ struct SignUpStep1View: View {
                     scale: scale
                 )
             }
-            .offset(x: 31 * scale, y: 283 * scale)
+            .offset(x: 31 * scale, y: 283 * verticalScale)
         }
     }
 
-    private func verificationContent(scale: CGFloat) -> some View {
+    private func verificationContent(scale: CGFloat, verticalScale: CGFloat) -> some View {
         Group {
             VStack(alignment: .leading, spacing: 10 * scale) {
                 Text("인증번호 입력")
@@ -181,10 +182,10 @@ struct SignUpStep1View: View {
                 .lineSpacing(2 * scale)
             }
             .frame(width: 331 * scale, alignment: .leading)
-            .offset(x: 31 * scale, y: 193 * scale)
+            .offset(x: 31 * scale, y: 193 * verticalScale)
 
             VerificationCodeInputView(code: $verificationCode, scale: scale)
-                .offset(x: 52 * scale, y: 330 * scale)
+                .offset(x: 52 * scale, y: 330 * verticalScale)
                 .onChange(of: verificationCode) { newValue in
                     let sanitized = String(newValue.filter { $0.isNumber }.prefix(6))
 
@@ -205,16 +206,16 @@ struct SignUpStep1View: View {
                     .font(FeatureFontFamily.Pretendard.medium.swiftUIFont(size: 11 * scale))
             }
             .foregroundColor(FeatureAsset.Color.textDescription.swiftUIColor)
-            .offset(x: 52 * scale, y: 372 * scale)
+            .offset(x: 52 * scale, y: 372 * verticalScale)
 
             if let verificationError {
                 InlineErrorText(message: verificationError, scale: scale)
-                    .offset(x: 52 * scale, y: 396 * scale)
+                    .offset(x: 52 * scale, y: 396 * verticalScale)
             }
         }
     }
 
-    private func resendCodeView(scale: CGFloat) -> some View {
+    private func resendCodeView(scale: CGFloat, verticalScale: CGFloat) -> some View {
         HStack(spacing: 4 * scale) {
             Text("코드를 받지 못하셨나요?")
                 .foregroundColor(FeatureAsset.Color.textDescription.swiftUIColor)
@@ -228,7 +229,7 @@ struct SignUpStep1View: View {
         }
         .font(FeatureFontFamily.Pretendard.medium.swiftUIFont(size: 12 * scale))
         .frame(width: 300 * scale)
-        .offset(x: 47 * scale, y: 802 * scale)
+        .offset(x: 47 * scale, y: 802 * verticalScale)
     }
 
     private func validateSchoolInfoAndProceed() {

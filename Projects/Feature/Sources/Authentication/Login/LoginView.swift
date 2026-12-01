@@ -36,6 +36,7 @@ public struct LoginView: View {
     public var body: some View {
         GeometryReader { geo in
             let scale = geo.size.width / FigmaDesign.size.width
+            let verticalScale = FigmaDesign.verticalScale(for: geo.size)
             let hasEmailError = emailError != nil
             let passwordFieldY: CGFloat = hasEmailError ? 374 : 354
             let passwordErrorY: CGFloat = hasEmailError ? 432 : 420
@@ -47,6 +48,7 @@ public struct LoginView: View {
                 scale: scale,
                 keyboardHeight: keyboard.height,
                 hiddenY: 726,
+                verticalScale: verticalScale,
                 subtractKeyboardHeightWhenVisible: true
             )
 
@@ -117,7 +119,7 @@ public struct LoginView: View {
                 UnderlineTextButton(title: "회원가입 하러가기", scale: scale, action: onSignUp)
                     .frame(width: 150 * scale, height: 44 * scale)
                     .contentShape(Rectangle())
-                    .offset(x: 122 * scale, y: 787 * scale)
+                    .offset(x: 122 * scale, y: 787 * verticalScale)
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         }
