@@ -26,6 +26,7 @@ struct SignUpStep2View: View {
     var body: some View {
         GeometryReader { geo in
             let scale = geo.size.width / FigmaDesign.size.width
+            let verticalScale = FigmaDesign.verticalScale(for: geo.size)
 
             ZStack(alignment: .topLeading) {
                 FeatureAsset.Color.background.swiftUIColor
@@ -34,11 +35,11 @@ struct SignUpStep2View: View {
 
                 SignUpProgressBar(currentStep: 2, scale: scale)
                     .frame(width: 333 * scale, alignment: .leading)
-                    .offset(x: 30 * scale, y: 131 * scale)
+                    .offset(x: 30 * scale, y: 131 * verticalScale)
 
                 PasswordHintButton(isShown: $isPasswordHintShown, scale: scale)
                     .frame(width: 118 * scale, height: 32 * scale, alignment: .trailing)
-                    .offset(x: 250 * scale, y: 74 * scale)
+                    .offset(x: 250 * scale, y: 74 * verticalScale)
                     .zIndex(101)
 
                 VStack(alignment: .leading, spacing: 8 * scale) {
@@ -51,7 +52,7 @@ struct SignUpStep2View: View {
                         .foregroundColor(FeatureAsset.Color.textDescription.swiftUIColor)
                 }
                 .frame(width: 300 * scale, alignment: .leading)
-                .offset(x: 31 * scale, y: 193 * scale)
+                .offset(x: 31 * scale, y: 193 * verticalScale)
 
                 VStack(alignment: .leading, spacing: 10 * scale) {
                     AuthTextField(
@@ -89,11 +90,11 @@ struct SignUpStep2View: View {
                     )
 
                 }
-                .offset(x: 31 * scale, y: 283 * scale)
+                .offset(x: 31 * scale, y: 283 * verticalScale)
 
                 KeyboardAvoidingBottomButton(
                     screenHeight: geo.size.height,
-                    contentBottomY: (694 + 32 + 8 + 52) * scale,
+                    contentBottomY: 694 * verticalScale + (32 + 8 + 52) * scale,
                     keyboard: keyboard
                 ) {
                     VStack(alignment: .leading, spacing: 8 * scale) {
@@ -114,7 +115,7 @@ struct SignUpStep2View: View {
                             action: validateAndProceed
                         )
                     }
-                    .offset(x: 47 * scale, y: 694 * scale)
+                    .offset(x: 47 * scale, y: 694 * verticalScale)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)

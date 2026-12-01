@@ -46,6 +46,7 @@ public struct PasswordResetView: View {
                 scale: scale,
                 keyboardHeight: keyboard.height,
                 hiddenY: 734,
+                verticalScale: FigmaDesign.verticalScale(for: geo.size),
                 subtractKeyboardHeightWhenVisible: true
             )
 

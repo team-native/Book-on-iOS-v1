@@ -22,6 +22,7 @@ struct SignUpCompleteView: View {
     var body: some View {
         GeometryReader { geo in
             let scale = geo.size.width / FigmaDesign.size.width
+            let verticalScale = FigmaDesign.verticalScale(for: geo.size)
             let successSize = 82 * scale
 
             ZStack(alignment: .topLeading) {
@@ -88,7 +89,7 @@ struct SignUpCompleteView: View {
                         .frame(width: successSize * 0.44, height: successSize * 0.36)
                 }
                 .frame(width: successSize, height: successSize)
-                .offset(x: (geo.size.width - successSize) / 2, y: 266 * scale)
+                .offset(x: (geo.size.width - successSize) / 2, y: 266 * verticalScale)
 
                 VStack(spacing: 16 * scale) {
                     Text("가입 완료!")
@@ -101,7 +102,7 @@ struct SignUpCompleteView: View {
                         .foregroundColor(Color(red: 0.388, green: 0.388, blue: 0.4))
                 }
                 .frame(width: geo.size.width, alignment: .center)
-                .offset(y: 420 * scale)
+                .offset(y: 420 * verticalScale)
 
                 if hasLinkedMarathon {
                     HStack(spacing: 0) {
@@ -120,12 +121,12 @@ struct SignUpCompleteView: View {
                             .stroke(Color(red: 0.878, green: 0.878, blue: 0.878), lineWidth: 1.2 * scale)
                     )
                     .cornerRadius(12 * scale)
-                    .offset(x: 127 * scale, y: 540 * scale)
+                    .offset(x: 127 * scale, y: 540 * verticalScale)
                 }
 
                 PrimaryButton(title: "로그인", scale: scale, action: onStart)
                     .frame(width: geo.size.width, alignment: .center)
-                    .offset(y: 726 * scale)
+                    .offset(y: 726 * verticalScale)
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         }
