@@ -8,6 +8,10 @@ private final class LoanHistoryViewModel: ObservableObject {
     @Published var isLoading = false
     @Published var extendingLoanId: Int?
     @Published var errorMessage: String?
+    /// 연장 성공 안내 문구. 값이 있으면 완료 알림을 띄웁니다.
+    @Published var extensionNotice: String?
+    /// 연장 실패 문구. 목록은 그대로 두고 알림으로만 보여 줍니다.
+    @Published var extendErrorMessage: String?
     private let service: LoanService
     private var loadRequestID = UUID()
 
@@ -35,18 +39,33 @@ private final class LoanHistoryViewModel: ObservableObject {
 
     func extend(_ loan: CurrentLoan) async {
         guard extendingLoanId == nil, loan.extensionAvailable else { return }
-        extendingLoanId = loan.loanId; errorMessage = nil
+        extendingLoanId = loan.loanId
+        defer { extendingLoanId = nil }
+
+        let result: LoanExtensionResult
         do {
-            _ = try await service.extendLoan(loanId: loan.loanId)
+            result = try await service.extendLoan(loanId: loan.loanId)
+        } catch {
+            extendErrorMessage = UserFacingError.message(for: error)
+            return
+        }
+
+        var notice = "반납일이 \(result.newDueDate)로 연장됐어요."
+        if !result.extensionAvailable { notice += "\n이 도서는 더 이상 연장할 수 없어요." }
+        do {
             currentLoans = try await service.fetchCurrentLoans()
-        } catch { errorMessage = UserFacingError.message(for: error) }
-        extendingLoanId = nil
+        } catch {
+            // 연장 자체는 성공했으므로 실패로 알리지 않고, 목록이 이전 상태일 수 있음을 덧붙입니다.
+            notice += "\n목록을 새로고침하지 못했어요. 화면을 다시 열어 확인해주세요."
+        }
+        extensionNotice = notice
     }
 }
 
 public struct LoanHistoryView: View {
     private enum Filter: String { case borrowing = "BORROWED", returned = "RETURNED", all = "ALL" }
     @State private var filter: Filter = .borrowing
+    @State private var pendingExtensionLoan: CurrentLoan?
     @StateObject private var viewModel: LoanHistoryViewModel
     private let onBack: () -> Void
 
@@ -80,6 +99,36 @@ public struct LoanHistoryView: View {
         }
         .background(Color.white.ignoresSafeArea())
         .task { await viewModel.load(status: filter.rawValue) }
+        .alert(
+            "대출을 연장할까요?",
+            isPresented: Binding(
+                get: { pendingExtensionLoan != nil },
+                set: { if !$0 { pendingExtensionLoan = nil } }
+            ),
+            presenting: pendingExtensionLoan
+        ) { loan in
+            Button("취소", role: .cancel) {}
+            Button("연장") { Task { await viewModel.extend(loan) } }
+        } message: { loan in
+            Text("『\(loan.title)』의 반납일을 연장합니다.")
+        }
+        .alert("연장 완료", isPresented: isPresenting(\.extensionNotice)) {
+            Button("확인", role: .cancel) {}
+        } message: {
+            Text(viewModel.extensionNotice ?? "")
+        }
+        .alert("연장하지 못했어요", isPresented: isPresenting(\.extendErrorMessage)) {
+            Button("확인", role: .cancel) {}
+        } message: {
+            Text(viewModel.extendErrorMessage ?? "")
+        }
+    }
+
+    private func isPresenting(_ keyPath: ReferenceWritableKeyPath<LoanHistoryViewModel, String?>) -> Binding<Bool> {
+        Binding(
+            get: { viewModel[keyPath: keyPath] != nil },
+            set: { if !$0 { viewModel[keyPath: keyPath] = nil } }
+        )
     }
 
     private func filterChip(_ title: String, _ value: Filter, _ scale: CGFloat) -> some View {
@@ -100,7 +149,7 @@ public struct LoanHistoryView: View {
                     ? (viewModel.extendingLoanId == loan.loanId ? "연장 중" : "연장하기")
                     : dDayText(loan.dDay),
                 scale: scale,
-                action: loan.extensionAvailable ? { Task { await viewModel.extend(loan) } } : nil
+                action: loan.extensionAvailable ? { pendingExtensionLoan = loan } : nil
             )
         }
     }
