@@ -26,7 +26,7 @@ public struct RankingService: Sendable {
             URLQueryItem(name: "limit", value: String(limit)),
         ]
         return try await client.send(
-            APIEndpoint(path: "/rankings/readers", queryItems: query),
+            APIEndpoint(path: "/rankings/readers", queryItems: query, requiresAuthorization: true),
             as: ReaderRankingData.self
         ).data
     }
