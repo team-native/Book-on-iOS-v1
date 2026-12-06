@@ -6,6 +6,7 @@ public struct SearchView: View {
     @State private var didSearch: Bool
     @State private var showsEmptyQueryAlert = false
     @StateObject private var viewModel: SearchBooksViewModel
+    @StateObject private var recentSearches: RecentSearchStore
     private let onShowBookDetail: (Int) -> Void
     private let showsDismissButton: Bool
     private let onDismiss: () -> Void
@@ -14,6 +15,7 @@ public struct SearchView: View {
         let value = initialQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         _query = State(initialValue: value); _didSearch = State(initialValue: !value.isEmpty)
         _viewModel = StateObject(wrappedValue: SearchBooksViewModel(service: booksService))
+        _recentSearches = StateObject(wrappedValue: RecentSearchStore())
         self.onShowBookDetail = onShowBookDetail; self.showsDismissButton = showsDismissButton; self.onDismiss = onDismiss
     }
 
@@ -30,7 +32,11 @@ public struct SearchView: View {
             }
         }
         .background(Color.white.ignoresSafeArea())
-        .task { if didSearch { await viewModel.search(query) } }
+        .task {
+            guard didSearch else { return }
+            recentSearches.add(query)
+            await viewModel.search(query)
+        }
         .alert("검색할 자료명을 입력해주세요.", isPresented: $showsEmptyQueryAlert) {
             Button("확인", role: .cancel) {}
         }
@@ -49,7 +55,43 @@ public struct SearchView: View {
                     }
                 }.padding(.bottom, 40 * scale)
             }.frame(width: 344 * scale, height: availableHeight)
+        } else if !didSearch && !recentSearches.keywords.isEmpty {
+            recentSearchList(scale: scale, availableHeight: availableHeight)
         } else { emptyState(scale: scale) }
+    }
+
+    private func recentSearchList(scale: CGFloat, availableHeight: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 12 * scale) {
+            HStack {
+                Text("최근 검색어")
+                    .font(FeatureFontFamily.Pretendard.bold.swiftUIFont(size: 15 * scale))
+                    .foregroundColor(FeatureAsset.Color.textPrimary.swiftUIColor)
+                Spacer()
+                Button("전체 삭제") { recentSearches.removeAll() }
+                    .font(FeatureFontFamily.Pretendard.medium.swiftUIFont(size: 12 * scale))
+                    .foregroundColor(FeatureAsset.Color.textDescription.swiftUIColor)
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("최근 검색어 전체 삭제")
+            }
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(recentSearches.keywords, id: \.self) { keyword in
+                        RecentSearchRow(
+                            keyword: keyword,
+                            scale: scale,
+                            onSelect: { search(keyword) },
+                            onDelete: { recentSearches.remove(keyword) }
+                        )
+                    }
+                }.padding(.bottom, 40 * scale)
+            }
+        }
+        .frame(width: 344 * scale, height: availableHeight, alignment: .top)
+    }
+
+    private func search(_ keyword: String) {
+        query = keyword
+        performSearch()
     }
 
     private func performSearch() {
@@ -61,12 +103,47 @@ public struct SearchView: View {
         }
         query = keyword
         didSearch = true
+        recentSearches.add(keyword)
         Task { await viewModel.search(keyword) }
     }
 
     private func emptyState(scale: CGFloat) -> some View {
         VStack(spacing: 16 * scale) { Image(systemName: "book.closed").font(.system(size: 62 * scale, weight: .thin)); Text(didSearch ? "검색된 책이 없어요\n다른 검색어를 입력해보세요" : "책 제목을 검색해보세요").multilineTextAlignment(.center) }
             .foregroundColor(FeatureAsset.Color.textDescription.swiftUIColor).frame(width: 344 * scale).padding(.top, 150 * scale)
+    }
+}
+
+private struct RecentSearchRow: View {
+    let keyword: String; let scale: CGFloat; let onSelect: () -> Void; let onDelete: () -> Void
+    var body: some View {
+        HStack(spacing: 10 * scale) {
+            Button(action: onSelect) {
+                HStack(spacing: 10 * scale) {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .font(.system(size: 13 * scale, weight: .regular))
+                        .foregroundColor(FeatureAsset.Color.textDescription.swiftUIColor)
+                    Text(keyword)
+                        .font(FeatureFontFamily.Pretendard.regular.swiftUIFont(size: 14 * scale))
+                        .foregroundColor(FeatureAsset.Color.textPrimary.swiftUIColor)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(keyword) 다시 검색")
+            Button(action: onDelete) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 11 * scale, weight: .medium))
+                    .foregroundColor(FeatureAsset.Color.textDescription.swiftUIColor)
+                    .frame(width: 32 * scale, height: 32 * scale)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(keyword) 검색어 삭제")
+        }
+        .frame(height: 44 * scale)
+        .overlay(alignment: .bottom) { FeatureAsset.Color.borderLight.swiftUIColor.frame(height: 0.5 * scale) }
     }
 }
 
