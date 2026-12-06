@@ -115,14 +115,11 @@ public struct MainHomeView: View {
             .offset(x: 256 * scale, y: 10 * scale)
 
             Button(action: { onSelectTab(.my) }) {
-                Image(systemName: "person.fill")
-                    .font(.system(size: 18 * scale))
-                    .foregroundColor(.white)
-                    .frame(width: 36 * scale, height: 36 * scale)
-                    .background(Color(red: 216 / 255, green: 216 / 255, blue: 218 / 255))
-                    .clipShape(Circle())
+                // 마이페이지와 같은 /me 응답의 프로필 이미지를 쓰고, 없으면 기본 아이콘을 보여줍니다.
+                ProfileAvatar(size: 36, scale: scale, imagePath: viewModel.user?.profileImageUrl)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("마이페이지")
                 .offset(x: 304 * scale, y: 10 * scale)
         }
         .frame(width: 340 * scale, height: 50 * scale, alignment: .topLeading)
