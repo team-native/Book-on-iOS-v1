@@ -9,6 +9,9 @@ final class HomeViewModel: ObservableObject {
     @Published private(set) var popularBooks: [BookSummary] = []
     @Published private(set) var user: MeUser?
     @Published private(set) var isLoading = false
+    @Published private(set) var isNoticeLoading = false
+    @Published private(set) var isRecommendationsLoading = false
+    @Published private(set) var isPopularBooksLoading = false
     @Published private(set) var noticeFailed = false
     @Published private(set) var recommendationsFailed = false
     @Published private(set) var popularBooksFailed = false
@@ -96,6 +99,8 @@ final class HomeViewModel: ObservableObject {
     }
 
     private func loadNotices() async {
+        isNoticeLoading = true
+        defer { isNoticeLoading = false }
         do {
             notice = try await service.fetchNotices(size: 1).items.first
         } catch {
@@ -104,6 +109,8 @@ final class HomeViewModel: ObservableObject {
     }
 
     private func loadRecommendations() async {
+        isRecommendationsLoading = true
+        defer { isRecommendationsLoading = false }
         do {
             recommendations = try await service.fetchTodayRecommendations().items
         } catch {
@@ -113,6 +120,8 @@ final class HomeViewModel: ObservableObject {
     }
 
     private func loadPopularBooks() async {
+        isPopularBooksLoading = true
+        defer { isPopularBooksLoading = false }
         do {
             popularBooks = Array(try await booksService.fetchBooks(sort: "POPULAR", size: 10).items.prefix(10))
         } catch {
