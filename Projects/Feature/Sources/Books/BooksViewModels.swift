@@ -34,7 +34,7 @@ final class LibraryViewModel: ObservableObject {
         }
         isLoading = true; errorMessage = nil
         async let bookData = service.fetchBooks(sort: sort, category: category)
-        async let categoryData = service.fetchCategories()
+
         do {
             let result = try await bookData
             if loadRequestID == requestID {
@@ -44,11 +44,15 @@ final class LibraryViewModel: ObservableObject {
         } catch {
             if loadRequestID == requestID { errorMessage = UserFacingError.message(for: error) }
         }
-        do {
-            let result = try await categoryData
-            if loadRequestID == requestID { categories = result }
-        } catch {
-            if loadRequestID == requestID, errorMessage == nil { errorMessage = UserFacingError.message(for: error) }
+        if categories.isEmpty {
+            do {
+                let result = try await service.fetchCategories()
+                if loadRequestID == requestID { categories = result }
+            } catch {
+                if loadRequestID == requestID, errorMessage == nil {
+                    errorMessage = UserFacingError.message(for: error)
+                }
+            }
         }
         if loadRequestID == requestID { isLoading = false }
     }
@@ -88,7 +92,7 @@ final class SearchBooksViewModel: ObservableObject {
         paging = PagingState()
         isLoading = true; errorMessage = nil
         do {
-            let result = try await service.searchBooks(keyword: keyword, size: 100)
+            let result = try await service.searchBooks(keyword: keyword, size: 20)
             guard searchRequestID == requestID else { return }
             books = result.items; paging.update(from: result.pagination); self.keyword = keyword
         } catch {
@@ -102,7 +106,7 @@ final class SearchBooksViewModel: ObservableObject {
         let requestID = searchRequestID
         isLoading = true
         do {
-            let result = try await service.searchBooks(keyword: keyword, page: paging.nextPage, size: 100)
+            let result = try await service.searchBooks(keyword: keyword, page: paging.nextPage, size: 20)
             if searchRequestID == requestID {
                 books += result.items; paging.update(from: result.pagination)
             }

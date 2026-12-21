@@ -59,9 +59,15 @@ public struct MainHomeView: View {
                                 .padding(.top, 10 * scale)
                         }
 
-                        Button(action: onShowNotices) { noticeCard(scale: scale) }
-                            .buttonStyle(.plain)
-                            .padding(.top, 19 * scale)
+                        Group {
+                            if viewModel.isNoticeLoading && viewModel.notice == nil {
+                                HomeNoticeSkeleton(scale: scale)
+                            } else {
+                                Button(action: onShowNotices) { noticeCard(scale: scale) }
+                                    .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.top, 19 * scale)
 
                         recommendationSection(scale: scale)
                             .padding(.top, 40 * scale)
@@ -215,9 +221,9 @@ public struct MainHomeView: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 16 * scale) {
-                    if viewModel.isLoading,
+                    if viewModel.isRecommendationsLoading || viewModel.isHomeLoading,
                        viewModel.displayedRecommendations.isEmpty {
-                        ProgressView().frame(width: 338 * scale, height: 220 * scale)
+                        HomeRecommendationSkeleton(scale: scale)
                     } else if viewModel.displayedRecommendations.isEmpty {
                         Text(
                             viewModel.dlsUnavailable
@@ -303,8 +309,8 @@ public struct MainHomeView: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 16 * scale) {
-                    if viewModel.isLoading && viewModel.displayedPopularBooks.isEmpty {
-                        ProgressView().frame(width: 338 * scale, height: 76 * scale)
+                    if viewModel.isPopularBooksLoading && viewModel.displayedPopularBooks.isEmpty {
+                        HomePopularSkeleton(scale: scale)
                     } else if viewModel.displayedPopularBooks.isEmpty {
                         Text(
                             viewModel.dlsUnavailable
