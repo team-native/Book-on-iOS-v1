@@ -59,21 +59,21 @@ final class HomeViewModel: ObservableObject {
         dlsMessage = nil
         errorMessage = nil
 
-        await loadHome()
-
+        // The home request may wait on DLS. Start independent sections immediately
+        // instead of blocking all of them behind that single response.
+        async let homeRequest: Void = loadHome()
         async let noticesRequest: Void = loadNotices()
         async let meRequest: Void = loadMe()
+        async let recommendationsRequest: Void = loadRecommendations()
+        async let popularBooksRequest: Void = loadPopularBooks()
+        _ = await (homeRequest, noticesRequest, meRequest, recommendationsRequest, popularBooksRequest)
 
+        // Preserve the existing DLS-unavailable behavior after all requests settle.
         if dlsUnavailable {
             recommendations = []
             popularBooks = []
             recommendationsFailed = true
             popularBooksFailed = true
-            _ = await (noticesRequest, meRequest)
-        } else {
-            async let recommendationsRequest: Void = loadRecommendations()
-            async let popularBooksRequest: Void = loadPopularBooks()
-            _ = await (noticesRequest, meRequest, recommendationsRequest, popularBooksRequest)
         }
 
         isLoading = false
