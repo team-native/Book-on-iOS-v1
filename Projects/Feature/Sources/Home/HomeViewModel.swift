@@ -9,6 +9,7 @@ final class HomeViewModel: ObservableObject {
     @Published private(set) var popularBooks: [BookSummary] = []
     @Published private(set) var user: MeUser?
     @Published private(set) var isLoading = false
+    @Published private(set) var isHomeLoading = false
     @Published private(set) var isNoticeLoading = false
     @Published private(set) var isRecommendationsLoading = false
     @Published private(set) var isPopularBooksLoading = false
@@ -87,6 +88,8 @@ final class HomeViewModel: ObservableObject {
     }
 
     private func loadHome() async {
+        isHomeLoading = true
+        defer { isHomeLoading = false }
         do {
             home = try await service.fetchHome()
             if let dls = home?.externalServices?.dls, dls.isUnavailable {
