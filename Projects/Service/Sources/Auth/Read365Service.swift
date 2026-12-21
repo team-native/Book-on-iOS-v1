@@ -7,6 +7,16 @@ public struct Read365Profile: Decodable, Sendable {
     public let name: String?
 }
 
+public struct Read365LoginRequest: Encodable, Sendable {
+    public let id: String
+    public let password: String
+
+    public init(id: String, password: String) {
+        self.id = id
+        self.password = password
+    }
+}
+
 public struct Read365SessionRequest: Encodable, Sendable {
     public let cookieHeader: String
     public let read365Id: String?
@@ -34,6 +44,17 @@ public struct Read365Service: Sendable {
 
     public init(client: APIClient = APIClient()) {
         self.client = client
+    }
+
+    @discardableResult
+    public func login(id: String, password: String) async throws -> Read365SessionResponse {
+        let endpoint = try APIEndpoint.json(
+            path: "/auth/read365/login",
+            method: .post,
+            body: Read365LoginRequest(id: id, password: password),
+            requiresAuthorization: true
+        )
+        return try await client.send(endpoint, as: Read365SessionResponse.self).data
     }
 
     @discardableResult
