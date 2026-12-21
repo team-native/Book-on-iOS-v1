@@ -1,14 +1,19 @@
 import SwiftUI
-import WebKit
 
 struct Read365LinkView: View {
     let isSubmitting: Bool
     let serverError: String?
     let onBack: () -> Void
-    let onLink: (String) -> Void
+    let onLink: (String, String) -> Void
 
-    @State private var webView: WKWebView?
+    @State private var read365Id = ""
+    @State private var password = ""
     @State private var localError: String?
+
+    private var canSubmit: Bool {
+        !isSubmitting && !read365Id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !password.isEmpty
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -26,7 +31,7 @@ struct Read365LinkView: View {
                                 .padding(8 * scale)
                                 .background(FeatureAsset.Color.buttonColor.swiftUIColor.opacity(0.14))
                                 .clipShape(RoundedRectangle(cornerRadius: 12 * scale))
-                            Text("2026 독서마라톤")
+                            Text("독서마라톤")
                                 .font(FeatureFontFamily.Pretendard.semiBold.swiftUIFont(size: 13 * scale))
                                 .foregroundColor(FeatureAsset.Color.buttonColor.swiftUIColor)
                         }
@@ -36,22 +41,35 @@ struct Read365LinkView: View {
                             .foregroundColor(FeatureAsset.Color.textPrimary.swiftUIColor)
                             .padding(.top, 14 * scale)
 
-                        Text("아래 웹 화면에서 로그인한 뒤\n연동하기 버튼을 눌러주세요.")
+                        Text("독서마라톤 계정의 아이디와 비밀번호를 입력해 주세요.")
                             .font(FeatureFontFamily.Pretendard.medium.swiftUIFont(size: 14 * scale))
                             .foregroundColor(FeatureAsset.Color.textDescription.swiftUIColor)
-                            .lineSpacing(3 * scale)
                             .padding(.top, 8 * scale)
 
-                        VStack(alignment: .leading, spacing: 12 * scale) {
+                        VStack(alignment: .leading, spacing: 16 * scale) {
                             Text("독서마라톤 로그인")
                                 .font(FeatureFontFamily.Pretendard.semiBold.swiftUIFont(size: 13 * scale))
                                 .foregroundColor(FeatureAsset.Color.textPrimary.swiftUIColor)
 
-                            Read365WebView(webView: $webView)
-                                .frame(height: 410 * scale)
-                                .clipShape(RoundedRectangle(cornerRadius: 16 * scale))
+                            TextField("아이디", text: $read365Id)
+                                .textContentType(.username)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .submitLabel(.next)
+                                .accessibilityLabel("독서마라톤 아이디")
+
+                            SecureField("비밀번호", text: $password)
+                                .textContentType(.password)
+                                .submitLabel(.done)
+                                .accessibilityLabel("독서마라톤 비밀번호")
+                                .onSubmit(submit)
+
+                            Text("입력한 비밀번호는 기기에 저장하지 않고 로그인 요청에만 사용합니다.")
+                                .font(FeatureFontFamily.Pretendard.medium.swiftUIFont(size: 11 * scale))
+                                .foregroundColor(FeatureAsset.Color.textDescription.swiftUIColor)
                         }
-                        .padding(14 * scale)
+                        .textFieldStyle(.roundedBorder)
+                        .padding(18 * scale)
                         .background(Color.white)
                         .clipShape(RoundedRectangle(cornerRadius: 20 * scale))
                         .shadow(color: .black.opacity(0.08), radius: 16 * scale, y: 6 * scale)
@@ -59,7 +77,6 @@ struct Read365LinkView: View {
 
                         if let message = localError ?? serverError {
                             InlineErrorText(message: message, scale: scale)
-                                .lineLimit(2)
                                 .padding(.top, 10 * scale)
                         }
                     }
@@ -77,9 +94,9 @@ struct Read365LinkView: View {
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 PrimaryButton(
-                    title: isSubmitting ? "연동 중..." : "로그인 완료 · 연동하기",
+                    title: isSubmitting ? "연동 중..." : "로그인 · 연동하기",
                     scale: scale,
-                    isEnabled: !isSubmitting,
+                    isEnabled: canSubmit,
                     action: submit
                 )
                 .frame(maxWidth: .infinity, alignment: .center)
@@ -93,58 +110,13 @@ struct Read365LinkView: View {
     }
 
     private func submit() {
-        guard let webView else {
-            localError = "로그인 화면을 불러오는 중입니다. 잠시 후 다시 시도해주세요."
+        guard !isSubmitting else { return }
+        let id = read365Id.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !id.isEmpty, !password.isEmpty else {
+            localError = "아이디와 비밀번호를 모두 입력해 주세요."
             return
         }
-        webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { cookies in
-            let cookieHeader = cookies
-                .filter { Self.isRead365CookieDomain($0.domain) }
-                .map { "\($0.name)=\($0.value)" }
-                .joined(separator: "; ")
-
-            guard !cookieHeader.isEmpty else {
-                DispatchQueue.main.async {
-                    localError = "read365 로그인 Cookie를 찾지 못했어요. 먼저 웹에서 로그인을 완료해주세요."
-                }
-                return
-            }
-
-            DispatchQueue.main.async {
-                onLink(cookieHeader)
-            }
-        }
+        localError = nil
+        onLink(id, password)
     }
-
-    private static func isRead365CookieDomain(_ cookieDomain: String) -> Bool {
-        let normalized = cookieDomain.lowercased()
-        let domain = normalized.hasPrefix(".") ? String(normalized.dropFirst()) : normalized
-        return domain == "edunet.net"
-            || domain == "read365.edunet.net"
-            || domain.hasSuffix(".read365.edunet.net")
-    }
-}
-
-private struct Read365WebView: UIViewRepresentable {
-    @Binding var webView: WKWebView?
-
-    func makeUIView(context: Context) -> WKWebView {
-        let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .default()
-
-        let webView = WKWebView(frame: .zero, configuration: configuration)
-        webView.allowsBackForwardNavigationGestures = true
-
-        if let url = URL(string: "https://read365.edunet.net") {
-            webView.load(URLRequest(url: url))
-        }
-
-        DispatchQueue.main.async {
-            self.webView = webView
-        }
-
-        return webView
-    }
-
-    func updateUIView(_ webView: WKWebView, context: Context) {}
 }
