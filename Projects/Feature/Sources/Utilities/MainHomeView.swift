@@ -221,7 +221,7 @@ public struct MainHomeView: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 16 * scale) {
-                    if (viewModel.isRecommendationsLoading || viewModel.isHomeLoading),
+                    if viewModel.isRecommendationsLoading || viewModel.isHomeLoading,
                        viewModel.displayedRecommendations.isEmpty {
                         HomeRecommendationSkeleton(scale: scale)
                     } else if viewModel.displayedRecommendations.isEmpty {
