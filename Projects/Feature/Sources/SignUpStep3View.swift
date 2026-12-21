@@ -4,11 +4,11 @@ struct SignUpStep3View: View {
     @Binding var info: SignUpAccountInfo
     let isLinking: Bool
     let linkError: String?
-    let onLink: (String) -> Void
+    let onLink: (String, String) -> Void
     let onNext: () -> Void
 
     @State private var isLinkFormPresented = false
-    @State private var showsRead365WebLogin = false
+    @State private var showsRead365Login = false
     @State private var showsNoticeBanner = false
 
     var body: some View {
@@ -41,13 +41,13 @@ struct SignUpStep3View: View {
             showsNoticeBanner = false
             showNoticeBannerWithDelay()
         }
-        .fullScreenCover(isPresented: $showsRead365WebLogin) {
+        .fullScreenCover(isPresented: $showsRead365Login) {
             Read365LinkView(
                 isSubmitting: isLinking,
                 serverError: linkError,
-                onBack: { showsRead365WebLogin = false },
-                onLink: { cookieHeader in
-                    onLink(cookieHeader)
+                onBack: { showsRead365Login = false },
+                onLink: { id, password in
+                    onLink(id, password)
                 }
             )
         }
@@ -125,7 +125,7 @@ struct SignUpStep3View: View {
                     .font(FeatureFontFamily.Pretendard.bold.swiftUIFont(size: 28 * scale))
                     .foregroundColor(.black)
 
-                Text("read365 간편로그인을 진행해 주세요")
+                Text("read365 계정으로 로그인해 주세요")
                     .font(FeatureFontFamily.Pretendard.medium.swiftUIFont(size: 14 * scale))
                     .foregroundColor(FeatureAsset.Color.textDescription.swiftUIColor)
                     .lineSpacing(2 * scale)
@@ -134,16 +134,16 @@ struct SignUpStep3View: View {
             .offset(x: 25 * scale, y: 191 * verticalScale)
 
             VStack(alignment: .leading, spacing: 10 * scale) {
-                Text("read365 로그인 화면에서 직접 로그인하면\n로그인 정보가 안전하게 연동됩니다.")
+                Text("독서마라톤 계정의 아이디와 비밀번호로\n안전하게 연동할 수 있어요.")
                     .font(FeatureFontFamily.Pretendard.medium.swiftUIFont(size: 14 * scale))
                     .foregroundColor(FeatureAsset.Color.textDescription.swiftUIColor)
                     .lineSpacing(4 * scale)
 
                 PrimaryButton(
-                    title: "read365 간편로그인 열기",
+                    title: "read365 로그인하기",
                     scale: scale,
                     isEnabled: !isLinking,
-                    action: { showsRead365WebLogin = true }
+                    action: { showsRead365Login = true }
                 )
 
                 if let linkError {
