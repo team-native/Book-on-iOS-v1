@@ -12,7 +12,7 @@ public struct AppShellView: View {
         case passwordReset
         case newArrivals
         case recommendations
-        case bookDetail(Int)
+        case bookDetail(Int, String? = nil)
 
         var usesSystemBackButton: Bool {
             switch self {
@@ -123,8 +123,8 @@ public struct AppShellView: View {
             )
         case .recommendations:
             TodayRecommendationsView(onShowBookDetail: showBookDetail)
-        case let .bookDetail(bookId):
-            BookDetailView(bookId: bookId, onBack: popRoute)
+        case let .bookDetail(bookId, searchSessionId):
+            BookDetailView(bookId: bookId, searchSessionId: searchSessionId, onBack: popRoute)
         }
     }
 
@@ -143,7 +143,11 @@ public struct AppShellView: View {
     }
 
     private func showBookDetail(_ bookId: Int) {
-        push(.bookDetail(bookId))
+        showBookDetail(bookId, searchSessionId: nil)
+    }
+
+    private func showBookDetail(_ bookId: Int, searchSessionId: String?) {
+        push(.bookDetail(bookId, searchSessionId))
     }
 
     private func appRoute(for route: PushNotificationRoute) -> Route {

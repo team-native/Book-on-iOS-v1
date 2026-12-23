@@ -6,11 +6,17 @@ public struct SearchView: View {
     @State private var didSearch: Bool
     @State private var showsEmptyQueryAlert = false
     @StateObject private var viewModel: SearchBooksViewModel
-    private let onShowBookDetail: (Int) -> Void
+    private let onShowBookDetail: (Int, String?) -> Void
     private let showsDismissButton: Bool
     private let onDismiss: () -> Void
 
-    public init(initialQuery: String = "", booksService: BooksService = BooksService(), onShowBookDetail: @escaping (Int) -> Void = { _ in }, showsDismissButton: Bool = false, onDismiss: @escaping () -> Void = {}) {
+    public init(
+        initialQuery: String = "",
+        booksService: BooksService = BooksService(),
+        onShowBookDetail: @escaping (Int, String?) -> Void = { _, _ in },
+        showsDismissButton: Bool = false,
+        onDismiss: @escaping () -> Void = {}
+    ) {
         let value = initialQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         _query = State(initialValue: value); _didSearch = State(initialValue: !value.isEmpty)
         _viewModel = StateObject(wrappedValue: SearchBooksViewModel(service: booksService))
@@ -30,7 +36,9 @@ public struct SearchView: View {
             }
         }
         .background(Color.white.ignoresSafeArea())
-        .task { if didSearch { await viewModel.search(query) } }
+        .task {
+            if didSearch { await viewModel.search(query) } else { await viewModel.loadPopularKeywords() }
+        }
         .alert("검색할 자료명을 입력해주세요.", isPresented: $showsEmptyQueryAlert) {
             Button("확인", role: .cancel) {}
         }
@@ -44,11 +52,29 @@ public struct SearchView: View {
                 LazyVStack(alignment: .leading, spacing: 16 * scale) {
                     Text("‘\(query)’ 검색 결과 \(viewModel.books.count)건").font(FeatureFontFamily.Pretendard.semiBold.swiftUIFont(size: 12 * scale)).foregroundColor(FeatureAsset.Color.textDescription.swiftUIColor)
                     ForEach(viewModel.books) { book in
-                        SearchBookRow(book: book, scale: scale) { onShowBookDetail(book.bookId) }
+                        SearchBookRow(book: book, scale: scale) {
+                            onShowBookDetail(book.bookId, viewModel.searchSessionId)
+                        }
                             .onAppear { Task { await viewModel.loadMoreIfNeeded(currentBook: book) } }
                     }
                 }.padding(.bottom, 40 * scale)
             }.frame(width: 344 * scale, height: availableHeight)
+        } else if !didSearch, !viewModel.popularKeywords.isEmpty {
+            VStack(alignment: .leading, spacing: 14 * scale) {
+                Text("인기 검색어").font(FeatureFontFamily.Pretendard.semiBold.swiftUIFont(size: 15 * scale))
+                ForEach(viewModel.popularKeywords) { item in
+                    Button("# \(item.keyword)  ·  \(item.searchCount)") {
+                        query = item.keyword
+                        didSearch = true
+                        Task { await viewModel.search(item.keyword, source: "POPULAR") }
+                    }
+                    .font(FeatureFontFamily.Pretendard.medium.swiftUIFont(size: 13 * scale))
+                    .foregroundColor(.black)
+                }
+                Spacer()
+            }
+            .padding(.top, 12 * scale)
+            .frame(width: 344 * scale, height: availableHeight, alignment: .topLeading)
         } else { emptyState(scale: scale) }
     }
 

@@ -51,6 +51,44 @@ public struct BookSummary: Decodable, Identifiable, Sendable {
 public struct BookListData: Decodable, Sendable {
     public let items: [BookSummary]
     public let pagination: Pagination
+    public let searchSessionId: String?
+}
+
+public struct BehaviorRecommendationData: Decodable, Sendable {
+    public let strategy: String
+    public let categories: [BehaviorRecommendationCategory]
+    public let items: [BehaviorRecommendationBook]
+    public let popularKeywords: [PopularSearchKeyword]
+}
+
+public struct BehaviorRecommendationCategory: Decodable, Identifiable, Sendable {
+    public let categoryId: Int
+    public let categoryName: String
+    public let score: Int
+    public var id: Int { categoryId }
+}
+
+public struct BehaviorRecommendationBook: Decodable, Identifiable, Sendable {
+    public let bookId: Int
+    public let title: String
+    public let author: String
+    public let publisher: String
+    public let libraryNumber: String
+    public let categoryId: Int
+    public let categoryName: String
+    public let favoriteCount: Int
+    public var id: Int { bookId }
+}
+
+public struct PopularSearchKeyword: Decodable, Identifiable, Sendable {
+    public let keyword: String
+    public let searchCount: Int
+    public var id: String { keyword }
+}
+
+public struct PopularSearchKeywordsData: Decodable, Sendable {
+    public let items: [PopularSearchKeyword]
+    public let periodDays: Int
 }
 
 public struct BookCategoryListData: Decodable, Sendable {
