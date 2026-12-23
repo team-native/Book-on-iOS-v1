@@ -107,6 +107,9 @@ struct Read365LinkView: View {
             }
             .background(backgroundColor.ignoresSafeArea())
         }
+        // The app uses a light palette; keep the native rounded text fields from
+        // inheriting a black fill when the device is in dark mode.
+        .preferredColorScheme(.light)
     }
 
     private func submit() {

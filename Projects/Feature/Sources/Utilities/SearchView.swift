@@ -59,7 +59,29 @@ public struct SearchView: View {
                     }
                 }.padding(.bottom, 40 * scale)
             }.frame(width: 344 * scale, height: availableHeight)
-        } else if !didSearch, !viewModel.popularKeywords.isEmpty {
+        } else if !didSearch {
+            popularKeywordContent(scale: scale, availableHeight: availableHeight)
+        } else { emptyState(scale: scale) }
+    }
+
+    @ViewBuilder
+    private func popularKeywordContent(scale: CGFloat, availableHeight: CGFloat) -> some View {
+        if viewModel.isLoadingPopularKeywords {
+            ProgressView()
+                .frame(width: 344 * scale)
+                .padding(.top, 150 * scale)
+        } else if let message = viewModel.popularKeywordsErrorMessage {
+            VStack(spacing: 12 * scale) {
+                Text(message)
+                    .multilineTextAlignment(.center)
+                Button("다시 시도") {
+                    Task { await viewModel.loadPopularKeywords() }
+                }
+            }
+            .font(FeatureFontFamily.Pretendard.medium.swiftUIFont(size: 12 * scale))
+            .frame(width: 344 * scale)
+            .padding(.top, 120 * scale)
+        } else if !viewModel.popularKeywords.isEmpty {
             VStack(alignment: .leading, spacing: 14 * scale) {
                 Text("인기 검색어").font(FeatureFontFamily.Pretendard.semiBold.swiftUIFont(size: 15 * scale))
                 ForEach(viewModel.popularKeywords) { item in
@@ -75,7 +97,14 @@ public struct SearchView: View {
             }
             .padding(.top, 12 * scale)
             .frame(width: 344 * scale, height: availableHeight, alignment: .topLeading)
-        } else { emptyState(scale: scale) }
+        } else {
+            Text("아직 인기 검색어가 없어요.\n원하는 책을 검색해보세요.")
+                .font(FeatureFontFamily.Pretendard.medium.swiftUIFont(size: 12 * scale))
+                .foregroundColor(FeatureAsset.Color.textDescription.swiftUIColor)
+                .multilineTextAlignment(.center)
+                .frame(width: 344 * scale)
+                .padding(.top, 150 * scale)
+        }
     }
 
     private func performSearch() {

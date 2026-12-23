@@ -85,10 +85,19 @@ final class SearchBooksViewModel: ObservableObject {
     private var searchRequestID = UUID()
     private let homeService = HomeService()
     @Published private(set) var popularKeywords: [PopularSearchKeyword] = []
+    @Published private(set) var isLoadingPopularKeywords = false
+    @Published private(set) var popularKeywordsErrorMessage: String?
     init(service: BooksService) { self.service = service }
     func loadPopularKeywords() async {
-        guard popularKeywords.isEmpty else { return }
-        popularKeywords = (try? await homeService.fetchPopularSearchKeywords().items) ?? []
+        guard popularKeywords.isEmpty, !isLoadingPopularKeywords else { return }
+        isLoadingPopularKeywords = true
+        popularKeywordsErrorMessage = nil
+        defer { isLoadingPopularKeywords = false }
+        do {
+            popularKeywords = try await homeService.fetchPopularSearchKeywords().items
+        } catch {
+            popularKeywordsErrorMessage = UserFacingError.message(for: error) ?? "인기 검색어를 불러오지 못했어요."
+        }
     }
     func search(_ keyword: String, source: String = "ORGANIC") async {
         let keyword = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
