@@ -10,11 +10,18 @@ public struct BookDetailView: View {
 
     public init(
         bookId: Int,
+        searchSessionId: String? = nil,
         booksService: BooksService = BooksService(),
         onBack: (() -> Void)? = nil,
         showsBackButton: Bool = true
     ) {
-        _viewModel = StateObject(wrappedValue: BookDetailViewModel(bookId: bookId, service: booksService))
+        _viewModel = StateObject(
+            wrappedValue: BookDetailViewModel(
+                bookId: bookId,
+                searchSessionId: searchSessionId,
+                service: booksService
+            )
+        )
         self.onBack = onBack
         self.showsBackButton = showsBackButton
     }

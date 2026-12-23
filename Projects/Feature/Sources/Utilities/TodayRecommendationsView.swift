@@ -2,7 +2,7 @@ import SwiftUI
 import Service
 
 public struct TodayRecommendationsView: View {
-    @State private var books: [BookRecommendation] = []
+    @State private var books: [BehaviorRecommendationBook] = []
     @State private var isLoading = false
     @State private var errorMessage: String?
 
@@ -54,7 +54,10 @@ public struct TodayRecommendationsView: View {
                                     onShowBookDetail(book.bookId)
                                 } label: {
                                     VStack(alignment: .leading, spacing: 6 * scale) {
-                                        BookCoverView(urlString: book.coverImageUrl, width: 156 * scale, height: 218 * scale)
+                                        RoundedRectangle(cornerRadius: 12 * scale)
+                                            .fill(Color.gray.opacity(0.1))
+                                            .overlay(Image(systemName: "book.closed").foregroundColor(.gray))
+                                            .frame(width: 156 * scale, height: 218 * scale)
                                         Text(book.title)
                                             .font(FeatureFontFamily.Pretendard.semiBold.swiftUIFont(size: 13 * scale))
                                             .lineLimit(2)
@@ -90,24 +93,13 @@ public struct TodayRecommendationsView: View {
         isLoading = true
         errorMessage = nil
         do {
-            books = try await homeService.fetchTodayRecommendations().items
-                .filter { hasValidCoverImageURL($0.coverImageUrl) }
+            books = try await homeService.fetchBehaviorRecommendations().items
         } catch {
             errorMessage = UserFacingError.message(for: error)
         }
         isLoading = false
     }
 
-    private func hasValidCoverImageURL(_ urlString: String?) -> Bool {
-        guard let urlString,
-              let url = URL(string: urlString),
-              let scheme = url.scheme?.lowercased(),
-              ["http", "https"].contains(scheme),
-              url.host != nil
-        else { return false }
-
-        return true
-    }
 }
 
 struct TodayRecommendationsView_Previews: PreviewProvider {

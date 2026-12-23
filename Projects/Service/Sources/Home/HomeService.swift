@@ -33,4 +33,21 @@ public struct HomeService: Sendable {
         )
         return try await client.send(endpoint, as: TodayRecommendationsData.self).data
     }
+
+    public func fetchBehaviorRecommendations(topK: Int = 10) async throws -> BehaviorRecommendationData {
+        let endpoint = APIEndpoint(
+            path: "/recommend/user",
+            queryItems: [URLQueryItem(name: "top_k", value: String(topK))],
+            requiresAuthorization: true
+        )
+        return try await client.send(endpoint, as: BehaviorRecommendationData.self).data
+    }
+
+    public func fetchPopularSearchKeywords(limit: Int = 10) async throws -> PopularSearchKeywordsData {
+        let endpoint = APIEndpoint(
+            path: "/recommend/popular-keywords",
+            queryItems: [URLQueryItem(name: "limit", value: String(limit))]
+        )
+        return try await client.send(endpoint, as: PopularSearchKeywordsData.self).data
+    }
 }

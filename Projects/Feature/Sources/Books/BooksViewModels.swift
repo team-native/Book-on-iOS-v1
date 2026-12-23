@@ -77,24 +77,43 @@ final class SearchBooksViewModel: ObservableObject {
     @Published var books: [BookSummary] = []
     @Published var isLoading = false
     @Published var errorMessage: String?
+    private(set) var searchSessionId: String?
     private let service: BooksService
     private var paging = PagingState()
     private var keyword = ""
+    private var source = "ORGANIC"
     private var searchRequestID = UUID()
+    private let homeService = HomeService()
+    @Published private(set) var popularKeywords: [PopularSearchKeyword] = []
+    @Published private(set) var isLoadingPopularKeywords = false
+    @Published private(set) var popularKeywordsErrorMessage: String?
     init(service: BooksService) { self.service = service }
-    func search(_ keyword: String) async {
+    func loadPopularKeywords() async {
+        guard popularKeywords.isEmpty, !isLoadingPopularKeywords else { return }
+        isLoadingPopularKeywords = true
+        popularKeywordsErrorMessage = nil
+        defer { isLoadingPopularKeywords = false }
+        do {
+            popularKeywords = try await homeService.fetchPopularSearchKeywords().items
+        } catch {
+            popularKeywordsErrorMessage = UserFacingError.message(for: error) ?? "인기 검색어를 불러오지 못했어요."
+        }
+    }
+    func search(_ keyword: String, source: String = "ORGANIC") async {
         let keyword = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !keyword.isEmpty else { return }
         let requestID = UUID()
         searchRequestID = requestID
         self.keyword = keyword
+        self.source = source
         books = []
         paging = PagingState()
         isLoading = true; errorMessage = nil
         do {
-            let result = try await service.searchBooks(keyword: keyword, size: 20)
+            let result = try await service.searchBooks(keyword: keyword, source: source, size: 20)
             guard searchRequestID == requestID else { return }
             books = result.items; paging.update(from: result.pagination); self.keyword = keyword
+            searchSessionId = result.searchSessionId
         } catch {
             guard searchRequestID == requestID else { return }
             books = []; errorMessage = UserFacingError.message(for: error)
@@ -106,7 +125,12 @@ final class SearchBooksViewModel: ObservableObject {
         let requestID = searchRequestID
         isLoading = true
         do {
-            let result = try await service.searchBooks(keyword: keyword, page: paging.nextPage, size: 20)
+            let result = try await service.searchBooks(
+                keyword: keyword,
+                source: source,
+                page: paging.nextPage,
+                size: 20
+            )
             if searchRequestID == requestID {
                 books += result.items; paging.update(from: result.pagination)
             }
@@ -150,9 +174,11 @@ final class BookDetailViewModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var favoriteErrorMessage: String?
     let bookId: Int
+    private let searchSessionId: String?
     private let service: BooksService
-    init(bookId: Int, service: BooksService) {
+    init(bookId: Int, searchSessionId: String? = nil, service: BooksService) {
         self.bookId = bookId
+        self.searchSessionId = searchSessionId
         self.service = service
     }
 
@@ -163,7 +189,7 @@ final class BookDetailViewModel: ObservableObject {
         defer { isLoading = false }
 
         do {
-            let value = try await service.fetchBookDetail(bookId: bookId)
+            let value = try await service.fetchBookDetail(bookId: bookId, searchSessionId: searchSessionId)
             book = value
             isFavorite = value.favorite
         } catch {
@@ -182,7 +208,7 @@ final class BookDetailViewModel: ObservableObject {
             if isFavorite {
                 result = try await service.removeFavorite(bookId: bookId)
             } else {
-                result = try await service.addFavorite(bookId: bookId)
+                result = try await service.addFavorite(bookId: bookId, searchSessionId: searchSessionId)
             }
             isFavorite = result.favorite
         } catch {
