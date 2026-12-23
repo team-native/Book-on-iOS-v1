@@ -20,13 +20,16 @@ public struct RankingService: Sendable {
     private let client: APIClient
     public init(client: APIClient = APIClient()) { self.client = client }
 
-    public func fetchReaders(year: Int, limit: Int = 10) async throws -> ReaderRankingData {
+    /// 서버가 허용하는 최대 조회 개수입니다. 이보다 크게 요청해도 서버에서 100으로 제한합니다.
+    public static let maximumLimit = 100
+
+    public func fetchReaders(year: Int, limit: Int = RankingService.maximumLimit) async throws -> ReaderRankingData {
         let query = [
             URLQueryItem(name: "year", value: String(year)),
             URLQueryItem(name: "limit", value: String(limit)),
         ]
         return try await client.send(
-            APIEndpoint(path: "/rankings/readers", queryItems: query),
+            APIEndpoint(path: "/rankings/readers", queryItems: query, requiresAuthorization: true),
             as: ReaderRankingData.self
         ).data
     }
