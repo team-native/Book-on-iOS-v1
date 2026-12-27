@@ -18,6 +18,13 @@ private final class LoanHistoryViewModel: ObservableObject {
     init(service: LoanService) { self.service = service }
 
     func load(status: String) async {
+        #if DEBUG
+        if ReadingDemo.enabled {
+            currentLoans = [ReadingDemo.currentLoan]
+            history = ReadingDemo.history.filter { status == "ALL" || $0.status == status }
+            return
+        }
+        #endif
         let requestID = UUID()
         loadRequestID = requestID
         isLoading = true; errorMessage = nil
