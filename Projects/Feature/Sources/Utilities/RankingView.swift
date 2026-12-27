@@ -47,9 +47,9 @@ public struct RankingView: View {
                     .font(FeatureFontFamily.Pretendard.medium.swiftUIFont(size: 14 * scale))
                     .foregroundColor(Color(red: 154/255, green: 154/255, blue: 161/255)).offset(x: 26 * scale, y: 51 * scale)
 
-                if viewModel.isLoading {
+                if viewModel.isLoading && viewModel.data == nil {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let error = viewModel.errorMessage {
+                } else if let error = viewModel.errorMessage, viewModel.data == nil {
                     VStack(spacing: 12) {
                         Text(error).multilineTextAlignment(.center)
                         Button("재시도") { Task { await viewModel.load() } }
@@ -76,7 +76,10 @@ public struct RankingView: View {
                 }
             }
         }
-        .task { await viewModel.load() }
+        .tabTask {
+            await viewModel.load()
+            return viewModel.errorMessage == nil
+        }
         .onChange(of: viewModel.data?.items.map(\.loanCount) ?? []) { _ in
             startPodiumAnimation()
         }

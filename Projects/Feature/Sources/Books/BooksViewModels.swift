@@ -21,6 +21,7 @@ final class LibraryViewModel: ObservableObject {
     @Published var errorMessage: String?
     private let service: BooksService
     private var paging = PagingState()
+    var hasLoadedMorePages: Bool { paging.page > 1 }
     private var lastSort = "POPULAR"
     private var lastCategory: String?
     private var loadRequestID = UUID()

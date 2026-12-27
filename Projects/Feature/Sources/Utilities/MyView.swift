@@ -178,7 +178,6 @@ public struct MyView: View {
         static let cardCornerRadius: CGFloat = 16
     }
 
-    @Environment(\.scenePhase) private var scenePhase
     private let menuItems = ["비밀번호 변경", "대출 / 반납 내역", "즐겨찾기 목록", "알림 설정", "이용 안내"]
     @State private var showsNotificationSettings = false
     @State private var showsLogoutConfirmation = false
@@ -294,12 +293,13 @@ public struct MyView: View {
             }
             .background(Color.white.ignoresSafeArea())
         }
-        .task { await marathonViewModel.load() }
-        .onChange(of: scenePhase) { phase in
-            guard phase == .active else { return }
-            Task { await marathonViewModel.load() }
+        .tabTask(refreshOnForeground: true) {
+            await marathonViewModel.load()
+            return marathonViewModel.errorMessage == nil
         }
-        .sheet(isPresented: $showsNotificationSettings) { NotificationSettingsView() }
+        .sheet(isPresented: $showsNotificationSettings) {
+            NotificationSettingsView()
+        }
         .sheet(isPresented: $showsProfileImageSettings) {
             ProfileImageSettingsView(
                 profileImagePath: marathonViewModel.me?.user.profileImageUrl,
@@ -355,7 +355,7 @@ public struct MyView: View {
 
                 Spacer()
 
-                if marathonViewModel.isLoading {
+                if marathonViewModel.isLoading && marathonViewModel.marathon == nil {
                     ProgressView().scaleEffect(0.8)
                 } else if isLinked {
                     Text("연동됨")
