@@ -11,6 +11,12 @@ private final class RankingViewModel: ObservableObject {
     init(service: RankingService) { self.service = service }
 
     func load() async {
+        #if DEBUG
+        if ReadingDemo.enabled {
+            data = ReadingDemo.ranking
+            return
+        }
+        #endif
         guard !isLoading else { return }
         isLoading = true; errorMessage = nil
         do {
