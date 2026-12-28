@@ -38,15 +38,17 @@ public struct AppShellView: View {
             GeometryReader { geometry in
                 let scale = geometry.size.width / 392
 
-                ZStack {
+                TabView(selection: $selectedTab) {
                     ForEach(BottomTabBar.Item.allCases, id: \.self) { item in
-                        if visitedTabs.contains(item) {
-                            tabContent(item)
-                                .environment(\.isActiveTab, item == selectedTab)
-                                .opacity(item == selectedTab ? 1 : 0)
-                                .allowsHitTesting(item == selectedTab)
-                                .accessibilityHidden(item != selectedTab)
+                        Group {
+                            if visitedTabs.contains(item) {
+                                tabContent(item)
+                            } else {
+                                Color.clear
+                            }
                         }
+                        .tag(item)
+                        .toolbar(.hidden, for: .tabBar)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -185,17 +187,6 @@ struct AppShellView_Previews: PreviewProvider {
     }
 }
 
-private struct ActiveTabKey: EnvironmentKey {
-    static let defaultValue = true
-}
-
-private extension EnvironmentValues {
-    var isActiveTab: Bool {
-        get { self[ActiveTabKey.self] }
-        set { self[ActiveTabKey.self] = newValue }
-    }
-}
-
 extension View {
     func tabTask(refreshOnForeground: Bool = false, load: @escaping @MainActor () async -> Bool) -> some View {
         modifier(TabRefresh(refreshOnForeground: refreshOnForeground, load: load))
@@ -203,27 +194,26 @@ extension View {
 }
 
 private struct TabRefresh: ViewModifier {
-    @Environment(\.isActiveTab) private var isActive
     @Environment(\.scenePhase) private var scenePhase
     @State private var lastSuccess: Date?
     @State private var requestID = UUID()
+    @State private var visible = false
     @State private var loading = false
     let refreshOnForeground: Bool
     let load: @MainActor () async -> Bool
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: isActive) { active in
-                if active && !loading { requestID = UUID() }
-            }
+            .onAppear { visible = true }
+            .onDisappear { visible = false }
             .onChange(of: scenePhase) { phase in
-                if refreshOnForeground && phase == .active && isActive && !loading {
+                if refreshOnForeground && phase == .active && visible && !loading {
                     lastSuccess = nil
                     requestID = UUID()
                 }
             }
             .task(id: requestID) {
-                guard isActive, !loading else { return }
+                guard !loading else { return }
                 if let lastSuccess, Date().timeIntervalSince(lastSuccess) < 60 { return }
                 loading = true
                 defer { loading = false }
