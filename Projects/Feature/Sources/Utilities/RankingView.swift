@@ -27,12 +27,8 @@ private final class RankingViewModel: ObservableObject {
 }
 
 public struct RankingView: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var viewModel: RankingViewModel
     @State private var selectedPlayer: ReaderRanking?
-    @State private var podiumProgress: [Int: CGFloat] = [:]
-    @State private var podiumAnimationTask: Task<Void, Never>?
-    @State private var wavePhase: CGFloat = 0
     private let onSelectTab: (BottomTabBar.Item) -> Void
 
     public init(
@@ -83,12 +79,6 @@ public struct RankingView: View {
             }
         }
         .task { await viewModel.load() }
-        .onChange(of: viewModel.data?.items.map(\.loanCount) ?? []) { _ in
-            startPodiumAnimation()
-        }
-        .onDisappear {
-            podiumAnimationTask?.cancel()
-        }
         .sheet(item: $selectedPlayer) { playerProfile($0) }
     }
 
@@ -114,10 +104,9 @@ public struct RankingView: View {
         scale: CGFloat
     ) -> some View {
         let isFirst = player.rank == 1
-        let progress = podiumProgress[player.rank] ?? 0
         let ratio = CGFloat(player.loanCount) / CGFloat(maximumLoanCount)
         let targetHeight = max(42, 96 * ratio)
-        let waterColor = isFirst
+        let podiumColor = isFirst
             ? FeatureAsset.Color.buttonColor.swiftUIColor
             : Color(red: 184 / 255, green: 206 / 255, blue: 157 / 255)
 
@@ -129,56 +118,13 @@ public struct RankingView: View {
                     imagePath: player.profileImageUrl
                 )
                 Text(player.name).font(FeatureFontFamily.Pretendard.bold.swiftUIFont(size: 14 * scale))
-                AnimatedLoanCount(value: Double(player.loanCount) * Double(progress))
+                Text("\(player.loanCount)권")
                     .font(FeatureFontFamily.Pretendard.medium.swiftUIFont(size: 12 * scale))
                     .foregroundColor(isFirst ? FeatureAsset.Color.buttonColor.swiftUIColor : FeatureAsset.Color.textDescription.swiftUIColor)
                 Spacer(minLength: 10 * scale)
-                ZStack(alignment: .top) {
-                    WaveFillShape(
-                        progress: progress,
-                        phase: wavePhase,
-                        amplitude: reduceMotion ? 0 : 5 * scale
-                    )
-                    .fill(waterColor.opacity(isFirst ? 0.34 : 0.26))
-
-                    Text("\(player.rank)")
-                        .font(FeatureFontFamily.Pretendard.bold.swiftUIFont(size: 20 * scale))
-                        .padding(.top, 12 * scale)
-                        .opacity(progress)
-                }
-                    .frame(width: 100 * scale, height: targetHeight * scale)
-                    .clipShape(RoundedRectangle(cornerRadius: 16 * scale))
+                PodiumStep(rank: player.rank, color: podiumColor, height: targetHeight * scale, scale: scale)
             }.frame(width: 100 * scale)
         }.buttonStyle(.plain)
-    }
-
-    private func startPodiumAnimation() {
-        podiumAnimationTask?.cancel()
-        let ranks = viewModel.data?.items.prefix(3).map(\.rank) ?? []
-        guard !ranks.isEmpty else { return }
-
-        if reduceMotion {
-            podiumProgress = Dictionary(uniqueKeysWithValues: ranks.map { ($0, 1) })
-            wavePhase = 0
-            return
-        }
-
-        podiumProgress = Dictionary(uniqueKeysWithValues: ranks.map { ($0, 0) })
-        wavePhase = 0
-        withAnimation(.linear(duration: 1.4).repeatForever(autoreverses: false)) {
-            wavePhase = .pi * 2
-        }
-        let animationOrder = [2, 1, 3].filter(ranks.contains)
-
-        podiumAnimationTask = Task { @MainActor in
-            for rank in animationOrder {
-                guard !Task.isCancelled else { return }
-                withAnimation(.easeOut(duration: 0.72)) {
-                    podiumProgress[rank] = 1
-                }
-                try? await Task.sleep(nanoseconds: 130_000_000)
-            }
-        }
     }
 
     private func rankingList(scale: CGFloat, height: CGFloat) -> some View {
@@ -218,56 +164,32 @@ public struct RankingView: View {
     }
 }
 
-private struct WaveFillShape: Shape {
-    var progress: CGFloat
-    var phase: CGFloat
-    let amplitude: CGFloat
-
-    var animatableData: AnimatablePair<CGFloat, CGFloat> {
-        get { AnimatablePair(progress, phase) }
-        set {
-            progress = newValue.first
-            phase = newValue.second
-        }
-    }
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let clampedProgress = min(max(progress, 0), 1)
-        guard clampedProgress > 0 else { return path }
-
-        // 수면의 가장 낮은 지점까지 프레임 위로 넘어가야 마지막에 빈틈없이 채워집니다.
-        let surfaceY = rect.maxY - rect.height * clampedProgress - amplitude
-        let wavelength = max(rect.width * 0.72, 1)
-
-        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.minX, y: surfaceY))
-
-        let step = max(rect.width / 36, 1)
-        var x = rect.minX
-        while x <= rect.maxX + step {
-            let angle = ((x - rect.minX) / wavelength) * .pi * 2 + phase
-            let y = surfaceY + sin(angle) * amplitude
-            path.addLine(to: CGPoint(x: x, y: y))
-            x += step
-        }
-
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-        path.closeSubpath()
-        return path
-    }
-}
-
-private struct AnimatedLoanCount: Animatable, View {
-    var value: Double
-
-    var animatableData: Double {
-        get { value }
-        set { value = newValue }
-    }
+private struct PodiumStep: View {
+    let rank: Int
+    let color: Color
+    let height: CGFloat
+    let scale: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var revealed = false
 
     var body: some View {
-        Text("\(max(0, Int(value.rounded()))) 권")
+        RoundedRectangle(cornerRadius: 14 * scale, style: .continuous)
+            .fill(color.opacity(rank == 1 ? 0.34 : 0.26))
+            .frame(width: 100 * scale, height: height)
+            .overlay(alignment: .top) {
+                Text("\(rank)")
+                    .font(FeatureFontFamily.Pretendard.bold.swiftUIFont(size: 20 * scale))
+                    .padding(.top, 10 * scale)
+            }
+            .offset(y: revealed || reduceMotion ? 0 : height)
+            .clipped()
+            .onAppear {
+                guard !revealed else { return }
+                let delay = Double(3 - rank) * 0.06
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.32).delay(delay)) {
+                    revealed = true
+                }
+            }
     }
 }
 
