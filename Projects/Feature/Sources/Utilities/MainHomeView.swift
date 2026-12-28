@@ -83,8 +83,8 @@ public struct MainHomeView: View {
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
-        .task {
-            await viewModel.load()
+        .tabTask {
+            await viewModel.loadForTab()
         }
     }
 

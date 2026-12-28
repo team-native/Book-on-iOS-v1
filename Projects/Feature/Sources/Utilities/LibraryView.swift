@@ -39,7 +39,11 @@ public struct LibraryView: View {
                 }
             }
         }
-        .task { await reload() }
+        .tabTask {
+            guard !viewModel.isLoading, !viewModel.hasLoadedMorePages else { return false }
+            await reload()
+            return viewModel.errorMessage == nil
+        }
     }
 
     private func categoryScroll(scale: CGFloat) -> some View {

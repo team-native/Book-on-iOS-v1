@@ -25,6 +25,7 @@ public struct AppShellView: View {
     }
 
     @State private var selectedTab: BottomTabBar.Item = .home
+    @State private var visitedTabs: Set<BottomTabBar.Item> = [.home]
     @State private var navigationPath: [Route] = []
     private let onLogout: () -> Void
 
@@ -37,33 +38,17 @@ public struct AppShellView: View {
             GeometryReader { geometry in
                 let scale = geometry.size.width / 392
 
-                Group {
-                    switch selectedTab {
-                    case .home:
-                        MainHomeView(
-                            onSelectTab: selectTab,
-                            onShowSearch: { push(.search) },
-                            onShowNotifications: { push(.notifications) },
-                            onShowNotices: { push(.notices) },
-                            onShowRecommendations: { push(.recommendations) },
-                            onShowBookDetail: showBookDetail
-                        )
-                    case .ranking:
-                        RankingView(onSelectTab: selectTab)
-                    case .library:
-                        LibraryView(
-                            onSelectTab: selectTab,
-                            onShowBookDetail: showBookDetail
-                        )
-                    case .my:
-                        MyView(
-                            onSelectTab: selectTab,
-                            onShowPasswordReset: { push(.passwordReset) },
-                            onLogout: onLogout,
-                            onShowLoanHistory: { push(.loanHistory) },
-                            onShowFavorites: { push(.favorites) },
-                            onShowUsageGuide: { push(.usageGuide) }
-                        )
+                TabView(selection: $selectedTab) {
+                    ForEach(BottomTabBar.Item.allCases, id: \.self) { item in
+                        Group {
+                            if visitedTabs.contains(item) {
+                                tabContent(item)
+                            } else {
+                                Color.clear
+                            }
+                        }
+                        .tag(item)
+                        .toolbar(.hidden, for: .tabBar)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -84,6 +69,37 @@ public struct AppShellView: View {
         .onReceive(NotificationCenter.default.publisher(for: .bookOnPushNotificationRoute)) { notification in
             guard let route = notification.object as? PushNotificationRoute else { return }
             navigationPath = [appRoute(for: route)]
+        }
+    }
+
+    @ViewBuilder
+    private func tabContent(_ item: BottomTabBar.Item) -> some View {
+        switch item {
+        case .home:
+            MainHomeView(
+                onSelectTab: selectTab,
+                onShowSearch: { push(.search) },
+                onShowNotifications: { push(.notifications) },
+                onShowNotices: { push(.notices) },
+                onShowRecommendations: { push(.recommendations) },
+                onShowBookDetail: showBookDetail
+            )
+        case .ranking:
+            RankingView(onSelectTab: selectTab)
+        case .library:
+            LibraryView(
+                onSelectTab: selectTab,
+                onShowBookDetail: showBookDetail
+            )
+        case .my:
+            MyView(
+                onSelectTab: selectTab,
+                onShowPasswordReset: { push(.passwordReset) },
+                onLogout: onLogout,
+                onShowLoanHistory: { push(.loanHistory) },
+                onShowFavorites: { push(.favorites) },
+                onShowUsageGuide: { push(.usageGuide) }
+            )
         }
     }
 
@@ -130,6 +146,7 @@ public struct AppShellView: View {
 
     private func selectTab(_ item: BottomTabBar.Item) {
         guard item != selectedTab else { return }
+        visitedTabs.insert(item)
         selectedTab = item
     }
 
@@ -167,5 +184,40 @@ public struct AppShellView: View {
 struct AppShellView_Previews: PreviewProvider {
     static var previews: some View {
         AppShellView().previewDevice("iPhone 16")
+    }
+}
+
+extension View {
+    func tabTask(refreshOnForeground: Bool = false, load: @escaping @MainActor () async -> Bool) -> some View {
+        modifier(TabRefresh(refreshOnForeground: refreshOnForeground, load: load))
+    }
+}
+
+private struct TabRefresh: ViewModifier {
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var lastSuccess: Date?
+    @State private var requestID = UUID()
+    @State private var visible = false
+    @State private var loading = false
+    let refreshOnForeground: Bool
+    let load: @MainActor () async -> Bool
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { visible = true }
+            .onDisappear { visible = false }
+            .onChange(of: scenePhase) { phase in
+                if refreshOnForeground && phase == .active && visible && !loading {
+                    lastSuccess = nil
+                    requestID = UUID()
+                }
+            }
+            .task(id: requestID) {
+                guard !loading else { return }
+                if let lastSuccess, Date().timeIntervalSince(lastSuccess) < 60 { return }
+                loading = true
+                defer { loading = false }
+                if await load(), !Task.isCancelled { lastSuccess = Date() }
+            }
     }
 }

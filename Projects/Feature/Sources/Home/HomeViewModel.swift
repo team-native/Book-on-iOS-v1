@@ -53,6 +53,12 @@ final class HomeViewModel: ObservableObject {
         }
     }
 
+    func loadForTab() async -> Bool {
+        guard !isLoading else { return false }
+        await load()
+        return errorMessage == nil && !noticeFailed && !recommendationsFailed && !popularBooksFailed
+    }
+
     func load() async {
         guard !isLoading else { return }
         isLoading = true
