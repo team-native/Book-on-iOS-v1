@@ -1,174 +1,6 @@
 import SwiftUI
 import Service
 
-private enum ProfileImageUploadError: LocalizedError {
-    case missingImageURL
-
-    var errorDescription: String? {
-        "서버에서 프로필 이미지 주소를 받지 못했습니다."
-    }
-}
-
-private enum LocalProfileImageStore {
-    static func load(userId: Int) -> Data? {
-        try? Data(contentsOf: fileURL(userId: userId))
-    }
-
-    static func save(_ data: Data, userId: Int) throws {
-        let directory = fileURL(userId: userId).deletingLastPathComponent()
-        try FileManager.default.createDirectory(
-            at: directory,
-            withIntermediateDirectories: true
-        )
-        try data.write(to: fileURL(userId: userId), options: .atomic)
-    }
-
-    static func delete(userId: Int) {
-        try? FileManager.default.removeItem(at: fileURL(userId: userId))
-    }
-
-    private static func fileURL(userId: Int) -> URL {
-        let baseDirectory = FileManager.default.urls(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask
-        )[0]
-        return baseDirectory
-            .appendingPathComponent("BookOn/ProfileImages", isDirectory: true)
-            .appendingPathComponent("profile-\(userId).jpg")
-    }
-}
-
-@MainActor
-private final class MarathonViewModel: ObservableObject {
-    @Published private(set) var marathon: MarathonData?
-    @Published private(set) var myInfo: Read365MyInfo?
-    @Published private(set) var isLoading = false
-    @Published private(set) var errorMessage: String?
-    @Published private(set) var me: MeData?
-    @Published private(set) var currentLoans: [CurrentLoan]?
-    @Published private(set) var totalLoanCount = 0
-    @Published private(set) var isLinkingRead365 = false
-    @Published private(set) var read365LinkError: String?
-    @Published private(set) var isUpdatingProfileImage = false
-    @Published private(set) var profileImageError: String?
-    @Published private(set) var localProfileImageData: Data?
-
-    private let service: MarathonService
-    private let meService: MeService
-    private let loanService: LoanService
-    private let read365Service: Read365Service
-
-    init(service: MarathonService, meService: MeService, loanService: LoanService, read365Service: Read365Service) {
-        self.service = service
-        self.meService = meService
-        self.loanService = loanService
-        self.read365Service = read365Service
-    }
-
-    func load() async {
-        guard !isLoading else { return }
-        isLoading = true
-        errorMessage = nil
-
-        do {
-            me = try await meService.fetchMe()
-            if let user = me?.user, user.profileImageUrl != nil {
-                localProfileImageData = LocalProfileImageStore.load(userId: user.userId)
-            } else if let userId = me?.user.userId {
-                LocalProfileImageStore.delete(userId: userId)
-                localProfileImageData = nil
-            }
-            _ = try? await read365Service.extendSession()
-            async let marathonRequest = try? service.fetchMarathon()
-            async let myInfoRequest = try? service.fetchMyInfo()
-            async let currentLoansRequest = try? loanService.fetchCurrentLoans()
-            async let loanHistoryRequest = try? loanService.fetchHistory(status: "ALL", page: 1, size: 1)
-            marathon = await marathonRequest
-            myInfo = await myInfoRequest
-            currentLoans = await currentLoansRequest
-            totalLoanCount = await loanHistoryRequest?.pagination.totalCount ?? 0
-        } catch {
-            errorMessage = UserFacingError.message(for: error)
-        }
-        isLoading = false
-    }
-
-    func linkRead365(id: String, password: String) async -> Bool {
-        guard !isLinkingRead365 else { return false }
-        isLinkingRead365 = true
-        read365LinkError = nil
-        defer { isLinkingRead365 = false }
-
-        do {
-            _ = try await read365Service.login(id: id, password: password)
-            async let marathonRequest = service.fetchMarathon()
-            async let myInfoRequest = service.fetchMyInfo()
-            marathon = try await marathonRequest
-            myInfo = try await myInfoRequest
-            return true
-        } catch {
-            read365LinkError = UserFacingError.message(for: error)
-            return false
-        }
-    }
-
-    func uploadProfileImage(data: Data, contentType: String) async -> Bool {
-        guard !isUpdatingProfileImage else { return false }
-        isUpdatingProfileImage = true
-        profileImageError = nil
-        do {
-            let uploaded = try await meService.uploadProfileImage(data: data, contentType: contentType)
-            guard uploaded.profileImageUrl != nil else {
-                throw ProfileImageUploadError.missingImageURL
-            }
-            localProfileImageData = data
-            if let userId = me?.user.userId {
-                try LocalProfileImageStore.save(data, userId: userId)
-            }
-            if let imagePath = uploaded.profileImageUrl,
-               let imageURL = resolvedProfileImageURL(imagePath),
-               let image = UIImage(data: data) {
-                ProfileImageCache.shared.store(image, for: imageURL)
-            }
-            me = try await meService.fetchMe()
-            isUpdatingProfileImage = false
-            return true
-        } catch {
-            profileImageError = UserFacingError.message(for: error)
-            isUpdatingProfileImage = false
-            return false
-        }
-    }
-
-    func deleteProfileImage() async -> Bool {
-        guard !isUpdatingProfileImage else { return false }
-        isUpdatingProfileImage = true
-        profileImageError = nil
-        do {
-            _ = try await meService.deleteProfileImage()
-            if let userId = me?.user.userId {
-                LocalProfileImageStore.delete(userId: userId)
-            }
-            ProfileImageCache.shared.removeAll()
-            localProfileImageData = nil
-            me = try await meService.fetchMe()
-            isUpdatingProfileImage = false
-            return true
-        } catch {
-            profileImageError = UserFacingError.message(for: error)
-            isUpdatingProfileImage = false
-            return false
-        }
-    }
-
-    private func resolvedProfileImageURL(_ imagePath: String) -> URL? {
-        if let absoluteURL = URL(string: imagePath), absoluteURL.scheme != nil {
-            return absoluteURL
-        }
-        return URL(string: imagePath, relativeTo: APIConfiguration.baseURL)?.absoluteURL
-    }
-}
-
 public struct MyView: View {
     private enum Layout {
         static let designWidth: CGFloat = 392
@@ -234,7 +66,7 @@ public struct MyView: View {
                             ProfileAvatar(
                                 size: 64,
                                 scale: scale,
-                                imagePath: marathonViewModel.me?.user.profileImageUrl,
+                                imagePath: marathonViewModel.account?.user.profileImageUrl,
                                 imageData: marathonViewModel.localProfileImageData
                             )
                             Button(action: { showsProfileImageSettings = true }) {
@@ -249,7 +81,7 @@ public struct MyView: View {
                             .buttonStyle(.plain)
                         }
                         VStack(alignment: .leading, spacing: 5 * scale) {
-                            Text("\(marathonViewModel.me?.user.name ?? marathonViewModel.myInfo?.profile.name ?? "사용자") 님")
+                            Text("\(profileName) 님")
                                 .font(FeatureFontFamily.Pretendard.semiBold.swiftUIFont(size: 22 * scale))
                             Text(profileDetail)
                                 .font(FeatureFontFamily.Pretendard.semiBold.swiftUIFont(size: 12 * scale))
@@ -302,7 +134,7 @@ public struct MyView: View {
         }
         .sheet(isPresented: $showsProfileImageSettings) {
             ProfileImageSettingsView(
-                profileImagePath: marathonViewModel.me?.user.profileImageUrl,
+                profileImagePath: marathonViewModel.account?.user.profileImageUrl,
                 isSubmitting: marathonViewModel.isUpdatingProfileImage,
                 errorMessage: marathonViewModel.profileImageError,
                 onUpload: { data, contentType in
@@ -332,6 +164,9 @@ public struct MyView: View {
             Button("로그아웃", role: .destructive, action: onLogout)
         }
     }
+}
+
+extension MyView {
     private func marathonCard(scale: CGFloat) -> some View {
         let activeMarathon = marathonViewModel.marathon?.marathons.first
         let targetPage = Int(activeMarathon?.course?.completeDistance ?? "") ?? 0
@@ -435,18 +270,22 @@ public struct MyView: View {
     }
 
     private var profileDetail: String {
-        if let department = marathonViewModel.me?.user.department { return department }
+        if let department = marathonViewModel.account?.user.department { return department }
         let profile = marathonViewModel.myInfo?.profile
         let grade = profile?.memGrade.map { "\($0)학년" }
         let schoolClass = profile?.memClass.map { "\($0)반" }
         return [grade, schoolClass].compactMap { $0 }.joined(separator: " · ")
     }
 
+    private var profileName: String {
+        marathonViewModel.account?.user.name ?? marathonViewModel.myInfo?.profile.name ?? "사용자"
+    }
+
     private var profileStats: [(String, String)] {
-        let summary = marathonViewModel.me?.loanSummary
+        let summary = marathonViewModel.account?.loanSummary
         let currentLoans = marathonViewModel.currentLoans
         let dueSoonCount = currentLoans?.filter { (0...3).contains($0.dDay) }.count
-            ?? marathonViewModel.me?.currentLoans.filter { (0...3).contains($0.dDay) }.count
+            ?? marathonViewModel.account?.currentLoans.filter { (0...3).contains($0.dDay) }.count
             ?? 0
         return [
             ("대출 중", "\(currentLoans?.count ?? summary?.currentLoanCount ?? 0)권"),
