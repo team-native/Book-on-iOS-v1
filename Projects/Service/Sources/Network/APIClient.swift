@@ -46,17 +46,20 @@ public struct APIClient: Sendable {
     private let session: URLSession
     private let decoder: JSONDecoder
     private let tokenStore: AuthTokenStore
+    private let tokenRefreshGate: TokenRefreshGate
 
     public init(
         baseURL: URL = APIConfiguration.baseURL,
         session: URLSession = .shared,
         decoder: JSONDecoder = JSONDecoder(),
-        tokenStore: AuthTokenStore = AuthTokenStore()
+        tokenStore: AuthTokenStore = AuthTokenStore(),
+        tokenRefreshGate: TokenRefreshGate = TokenRefreshGate()
     ) {
         self.baseURL = baseURL
         self.session = session
         self.decoder = decoder
         self.tokenStore = tokenStore
+        self.tokenRefreshGate = tokenRefreshGate
     }
 
     public func send<ResponseData: Decodable>(
@@ -84,7 +87,9 @@ public struct APIClient: Sendable {
             if endpoint.requiresAuthorization,
                httpResponse.statusCode == 401,
                errorResponse?.errorCode == nil || errorResponse?.errorCode == 4010 {
-                if allowsTokenRefresh, try await refreshTokens() {
+                if allowsTokenRefresh, try await tokenRefreshGate.refresh(using: { [self] in
+                    try await refreshTokens()
+                }) {
                     return try await send(endpoint, as: type, allowsTokenRefresh: false)
                 }
 
@@ -191,6 +196,29 @@ public struct APIClient: Sendable {
         }
 
         return request
+    }
+}
+
+public actor TokenRefreshGate {
+    public init() {}
+
+    private var inFlight: Task<Bool, Error>?
+
+    public func refresh(using operation: @escaping @Sendable () async throws -> Bool) async throws -> Bool {
+        if let inFlight {
+            return try await inFlight.value
+        }
+
+        let task = Task<Bool, Error> { try await operation() }
+        inFlight = task
+        do {
+            let result = try await task.value
+            inFlight = nil
+            return result
+        } catch {
+            inFlight = nil
+            throw error
+        }
     }
 }
 
